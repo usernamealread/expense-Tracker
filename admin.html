@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personal Finance Dashboard - Expense Tracker</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1320; --muted:#93a3bf; --accent:#4cc9f0; --accent-2:#7ef6c0;
+      --success:#16a34a; --danger:#ef4444; --glass: rgba(255,255,255,0.03);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#071023 0%, #0f1724 100%);color:#e6eef8;min-height:100vh}
+    .app{max-width:1100px;margin:28px auto;padding:20px}
+
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700;color:#032;box-shadow:0 6px 18px rgba(78, 227, 255,0.06)}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+
+    /* Summary cards */
+    .summary{grid-column:span 12;display:flex;gap:12px}
+    .summary .small{flex:1;padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));}
+    .small h3{margin:0;font-size:13px;color:var(--muted)}
+    .small p{margin:6px 0 0;font-size:20px;font-weight:700}
+
+    /* Left column - form + categories */
+    .left{grid-column:span 4}
+    .right{grid-column:span 8}
+
+    form .row{display:flex;gap:8px;margin-bottom:8px}
+    label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type=text], input[type=number], select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:none;background:var(--accent);color:#022;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    /* Transactions table */
+    .transactions table{width:100%;border-collapse:collapse}
+    .transactions th, .transactions td{padding:10px;text-align:left;font-size:14px;border-bottom:1px dashed rgba(255,255,255,0.02)}
+    .tag{display:inline-block;padding:6px 8px;border-radius:999px;font-size:12px}
+    .tag.inc{background:rgba(34,197,94,0.12);color:var(--success)}
+    .tag.exp{background:rgba(239,68,68,0.08);color:var(--danger)}
+    .actions button{margin-left:6px;padding:6px 8px;border-radius:8px;border:none;cursor:pointer}
+
+    /* category bars */
+    .categories{display:flex;flex-direction:column;gap:8px}
+    .cat-item{display:flex;justify-content:space-between;align-items:center}
+    .bar{height:10px;background:rgba(255,255,255,0.03);border-radius:6px;flex:1;margin:0 12px;overflow:hidden}
+    .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:40%}
+
+    /* responsive */
+    @media (max-width:900px){.grid{grid-template-columns:repeat(6,1fr)} .left{grid-column:span 6} .right{grid-column:span 6} .summary{flex-direction:column}}
+    @media (max-width:520px){.app{padding:12px} .summary .small p{font-size:18px}}
+
+    /* footer tools */
+    .tools{display:flex;gap:8px;align-items:center}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">PF</div>
+        <div>
+          <h1>Personal Finance Dashboard</h1>
+          <p class="lead">Track income, expenses and see a category breakdown — data saves in your browser.</p>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="exportCsv" class="btn ghost">Export CSV</button>
+        <button id="clearAll" class="btn ghost">Clear All</button>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="summary card">
+        <div class="small">
+          <h3>Balance</h3>
+          <p id="balance">₹0</p>
+        </div>
+        <div class="small">
+          <h3>Total Income</h3>
+          <p id="income">₹0</p>
+        </div>
+        <div class="small">
+          <h3>Total Expense</h3>
+          <p id="expense">₹0</p>
+        </div>
+      </div>
+
+      <div class="left card">
+        <h3 style="margin-top:0">Add Transaction</h3>
+        <form id="txForm">
+          <div>
+            <label for="desc">Description</label>
+            <input id="desc" type="text" placeholder="Dinner, Salary, Rent" required />
+          </div>
+          <div class="row">
+            <div style="flex:1">
+              <label for="amount">Amount (₹)</label>
+              <input id="amount" type="number" step="0.01" placeholder="e.g. 500" required />
+            </div>
+            <div style="width:120px">
+              <label for="type">Type</label>
+              <select id="type">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="category">Category</label>
+            <select id="category">
+              <option value="Food">Food</option>
+              <option value="Transport">Transport</option>
+              <option value="Rent">Rent</option>
+              <option value="Salary">Salary</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button type="submit" class="btn">Add</button>
+            <button type="button" id="addSample" class="btn ghost">Add Sample</button>
+          </div>
+        </form>
+
+        <hr style="border:0;border-top:1px dashed rgba(255,255,255,0.03);margin:14px 0" />
+
+        <h3 style="margin:0 0 8px">Category Breakdown</h3>
+        <div class="categories" id="categoryList">
+          <!-- generated -->
+        </div>
+      </div>
+
+      <div class="right card transactions">
+        <h3 style="margin-top:0">Transactions</h3>
+        <div style="overflow:auto;max-height:460px">
+          <table id="txTable">
+            <thead>
+              <tr><th>Description</th><th>Category</th><th>Amount</th><th>Type</th><th>Date</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              <!-- rows -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <script>
+    // Simple expense tracker using localStorage
+    const LS_KEY = 'pf_transactions_v1';
+    let transactions = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+
+    // Elements
+    const balanceEl = document.getElementById('balance');
+    const incomeEl = document.getElementById('income');
+    const expenseEl = document.getElementById('expense');
+    const txTableBody = document.querySelector('#txTable tbody');
+    const catList = document.getElementById('categoryList');
+
+    function formatCurrency(v){
+      const n = Number(v) || 0;
+      return '₹' + n.toLocaleString(undefined, {minimumFractionDigits:0, maximumFractionDigits:2});
+    }
+
+    function save(){
+      localStorage.setItem(LS_KEY, JSON.stringify(transactions));
+    }
+
+    function addTransaction(tx){
+      transactions.unshift(tx); // newest first
+      save();
+      render();
+    }
+
+    function deleteTransaction(id){
+      transactions = transactions.filter(t => t.id !== id);
+      save(); render();
+    }
+
+    function clearAll(){
+      if(!confirm('Clear all transactions?')) return;
+      transactions = []; save(); render();
+    }
+
+    function exportCSV(){
+      if(transactions.length===0){alert('No data to export');return}
+      const header = ['id','description','category','type','amount','date'];
+      const rows = transactions.map(t => [t.id, '"'+t.desc.replace(/"/g,'""')+'"', t.category, t.type, t.amount, t.date]);
+      const csv = [header.join(','), ...rows.map(r=>r.join(','))].join('\n');
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'transactions.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    function render(){
+      // totals
+      const income = transactions.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0);
+      const expense = transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
+      const balance = income - expense;
+      balanceEl.textContent = formatCurrency(balance);
+      incomeEl.textContent = formatCurrency(income);
+      expenseEl.textContent = formatCurrency(expense);
+
+      // table
+      txTableBody.innerHTML = '';
+      for(const t of transactions){
+        const tr = document.createElement('tr');
+        const amountText = (t.type==='expense' ? '-' : '+') + formatCurrency(t.amount);
+        tr.innerHTML = `
+          <td>${escapeHtml(t.desc)}</td>
+          <td>${escapeHtml(t.category)}</td>
+          <td>${amountText}</td>
+          <td><span class="tag ${t.type==='income'?'inc':'exp'}">${t.type}</span></td>
+          <td>${t.date}</td>
+          <td class="actions">
+            <button title="Delete" onclick="deleteTransaction('${t.id}')" class="btn ghost">Delete</button>
+          </td>`;
+        txTableBody.appendChild(tr);
+      }
+
+      // category breakdown
+      const byCat = {};
+      for(const t of transactions){
+        const key = t.category || 'Other';
+        byCat[key] = (byCat[key]||0) + (t.type==='expense' ? Number(t.amount) : 0);
+      }
+      const catEntries = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+      catList.innerHTML = '';
+      const totalExp = Object.values(byCat).reduce((s,v)=>s+v,0) || 1;
+      if(catEntries.length===0){catList.innerHTML = '<div style="color:var(--muted);font-size:13px">No expenses yet</div>'}
+      for(const [cat,val] of catEntries){
+        const percent = Math.round((val/totalExp)*100);
+        const item = document.createElement('div'); item.className='cat-item';
+        item.innerHTML = `<div>${escapeHtml(cat)}</div><div style="display:flex;align-items:center;width:60%"><div class="bar"><i style="width:${percent}%"></i></div><div style="min-width:46px;text-align:right">${percent}%</div></div>`;
+        catList.appendChild(item);
+      }
+    }
+
+    // small helpers
+    function escapeHtml(str){ return String(str).replace(/[&<>"']/g, function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]}); }
+
+    // handle form
+    document.getElementById('txForm').addEventListener('submit', e=>{
+      e.preventDefault();
+      const desc = document.getElementById('desc').value.trim();
+      const amount = Number(document.getElementById('amount').value);
+      const type = document.getElementById('type').value;
+      const category = document.getElementById('category').value;
+      if(!desc || !amount) return alert('Provide description and amount');
+      const tx = {id: 't_' + Date.now() + '_' + Math.floor(Math.random()*9999), desc, amount: Math.abs(amount), type, category, date: new Date().toLocaleString() };
+      addTransaction(tx);
+      e.target.reset();
+    });
+
+    document.getElementById('addSample').addEventListener('click', ()=>{
+      addTransaction({id:'s_'+Date.now(),desc:'Sample Salary',amount:25000,type:'income',category:'Salary',date:new Date().toLocaleString()});
+      addTransaction({id:'s2_'+(Date.now()+1),desc:'Groceries',amount:3500,type:'expense',category:'Food',date:new Date().toLocaleString()});
+      addTransaction({id:'s3_'+(Date.now()+2),desc:'Fuel',amount:1200,type:'expense',category:'Transport',date:new Date().toLocaleString()});
+    });
+
+    window.deleteTransaction = function(id){ // expose for inline onclick
+      if(!confirm('Delete this transaction?')) return; deleteTransaction(id);
+    }
+
+    document.getElementById('clearAll').addEventListener('click', clearAll);
+    document.getElementById('exportCsv').addEventListener('click', exportCSV);
+
+    // initial render
+    render();
+  </script>
+</body>
+</html>
